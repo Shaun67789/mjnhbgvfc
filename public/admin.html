@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .admin-container {
+            max-width: 1000px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        th {
+            background-color: rgba(0,0,0,0.3);
+            color: var(--primary-color);
+        }
+        .action-btn {
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            margin-right: 5px;
+            width: auto;
+        }
+        .delete-btn {
+            background-color: rgba(255, 76, 76, 0.2);
+            color: #ff4c4c;
+        }
+        .delete-btn:hover {
+            background-color: #ff4c4c;
+            color: #fff;
+        }
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .form-group input {
+            margin: 0;
+        }
+        .modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: var(--border-radius);
+            width: 400px;
+            border: 1px solid var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container admin-container" id="admin-panel">
+        <h2>Admin Dashboard</h2>
+        <p>Manage users, rate limits, and API access.</p>
+        
+        <div style="margin-top: 30px; background: rgba(0,0,0,0.2); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color);">
+            <h3>Create New User</h3>
+            <div class="form-group">
+                <input type="text" id="new-username" placeholder="Username">
+                <input type="number" id="new-limit" placeholder="Rate Limit (e.g. 100)">
+                <button onclick="createUser()" style="width: auto;">Create User & Generate Key</button>
+            </div>
+        </div>
+
+        <h3 style="margin-top: 40px;">Registered Users</h3>
+        <table id="users-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>API Key</th>
+                    <th>Rate Limit</th>
+                    <th>Access</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Populated via JS -->
+            </tbody>
+        </table>
+
+        <!-- Usage specific container could go here later -->
+        <button style="margin-top: 30px; background: rgba(255, 76, 76, 0.2); color: #ff4c4c; width: 150px;" onclick="logout()">Exit Admin</button>
+    </div>
+
+    <!-- Endpoint Access Modal -->
+    <div id="access-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Manage Access: <span id="manage-user-name"></span></h3>
+            <p>Grant access to a specific endpoint</p>
+            <input type="hidden" id="manage-user-id">
+            
+            <select id="endpoint-select" style="width: 100%; padding: 10px; margin-bottom: 20px; background: #000; color: #fff; border: 1px solid var(--border-color);">
+                <option value="/ai/gpt-5">/ai/gpt-5 (GPT-5 Clone)</option>
+                <option value="/ai/gemimage">/ai/gemimage (Imagen AI)</option>
+                <option value="/search/youtube">/search/youtube (YouTube Search)</option>
+                <option value="/search/pinterest">/search/pinterest (Pinterest Search)</option>
+                <option value="/dl/youtube">/dl/youtube (YouTube DL)</option>
+                <option value="/dl/instagram">/dl/instagram (Instagram DL)</option>
+                <option value="/dl/tiktok">/dl/tiktok (TikTok DL)</option>
+                <option value="/dl/facebook">/dl/facebook (Facebook DL)</option>
+                <option value="/dl/pinterest">/dl/pinterest (Pinterest DL)</option>
+                <option value="/dl/universal">/dl/universal (Universal DL)</option>
+                <option value="/dl/twitter">/dl/twitter (Twitter DL)</option>
+                <option value="/service/add">/service/add (Service Keeper Add)</option>
+                <option value="/service/delete">/service/delete (Service Keeper Delete)</option>
+                <option value="/ai/blackbox">/ai/blackbox (Blackbox AI)</option>
+                <option value="/search/google">/search/google (Google Search)</option>
+                <option value="/search/spotify">/search/spotify (Spotify Search)</option>
+                <option value="/dl/spotify">/dl/spotify (Spotify Downloader)</option>
+                <option value="/dl/mediafire">/dl/mediafire (Mediafire Downloader)</option>
+                <option value="/dl/gdrive">/dl/gdrive (Google Drive Downloader)</option>
+                <option value="/tools/shorturl">/tools/shorturl (URL Shortener)</option>
+                <option value="/tools/translate">/tools/translate (Translate Tool)</option>
+                <option value="/tools/joke">/tools/joke (Random Joke)</option>
+                <option value="/tools/fact">/tools/fact (Random Fact)</option>
+                <option value="/tools/time">/tools/time (World Time API)</option>
+                <option value="/tools/crypto">/tools/crypto (Crypto Prices)</option>
+                <option value="/tools/weather">/tools/weather (Weather Info)</option>
+                <option value="/tools/github">/tools/github (GitHub User)</option>
+                <option value="/tools/ip">/tools/ip (IP Lookup)</option>
+                <option value="all">all (Admin Access everywhere)</option>
+            </select>
+
+            <div style="display: flex; gap: 10px;">
+                <button onclick="grantAccess()">Grant Access</button>
+                <button onclick="closeModal()" class="delete-btn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const password = sessionStorage.getItem('adminPassword');
+        
+        if (!password) {
+            alert('Unauthorized access.');
+            window.location.href = '/';
+        }
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'x-admin-password': password
+        };
+
+        async function fetchUsers() {
+            try {
+                const res = await fetch('/api/admin/users', { headers });
+                if (!res.ok) throw new Error('Failed to fetch');
+                const users = await res.json();
+                
+                const tbody = document.querySelector('#users-table tbody');
+                tbody.innerHTML = '';
+                
+                users.forEach(u => {
+                    const tr = document.createElement('tr');
+                    
+                    const eps = u.endpoints ? u.endpoints.split(',').map(e => `<span class="badge" style="display:inline-block; margin:2px;">${e}</span>`).join('') : '<span class="badge" style="background:rgba(255,0,0,0.2);color:#ff4c4c">None</span>';
+                    
+                    const adminBadge = u.is_admin ? '<span class="badge" style="background:gold; color:black;">ADMIN</span>' : '';
+
+                    tr.innerHTML = `
+                        <td>${u.id}</td>
+                        <td>${u.username} ${adminBadge}</td>
+                        <td style="font-family:monospace; font-size:0.9em; cursor:pointer;" onclick="navigator.clipboard.writeText('${u.api_key}'); alert('API Key copied!')" title="Click to copy">${u.api_key.substring(0,8)}...</td>
+                        <td>${u.rate_limit}</td>
+                        <td>${eps}</td>
+                        <td>
+                            <button class="action-btn" onclick="openAccessModal(${u.id}, '${u.username}')">Manage Access</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                alert('Session expired or unauthorized. Redirecting to home.');
+                logout();
+            }
+        }
+
+        async function createUser() {
+            const username = document.getElementById('new-username').value;
+            const limit = document.getElementById('new-limit').value;
+            
+            if(!username) return alert('Username required');
+
+            const res = await fetch('/api/admin/users', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ username, rate_limit: parseInt(limit) || 100 })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                alert(`User ${data.username} created!\nAPI Key: ${data.api_key}\nRate Limit: ${data.rate_limit}\nMake sure to grant them endpoint access.`);
+                document.getElementById('new-username').value = '';
+                document.getElementById('new-limit').value = '';
+                fetchUsers();
+            } else {
+                const err = await res.json();
+                alert('Error: ' + err.error);
+            }
+        }
+
+        function openAccessModal(id, username) {
+            document.getElementById('manage-user-id').value = id;
+            document.getElementById('manage-user-name').textContent = username;
+            document.getElementById('access-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('access-modal').classList.add('hidden');
+        }
+
+        async function grantAccess() {
+            const id = document.getElementById('manage-user-id').value;
+            const endpoint = document.getElementById('endpoint-select').value;
+            
+            const res = await fetch(`/api/admin/users/${id}/access`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ api_endpoint: endpoint })
+            });
+
+            if (res.ok) {
+                alert('Access granted!');
+                closeModal();
+                fetchUsers();
+            } else {
+                const err = await res.json();
+                alert('Error: ' + err.error);
+            }
+        }
+
+        function logout() {
+            sessionStorage.removeItem('adminPassword');
+            window.location.href = '/';
+        }
+
+        window.onload = fetchUsers;
+    </script>
+</body>
+</html>

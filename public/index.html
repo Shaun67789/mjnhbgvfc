@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sleek API Portal</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- User Login Screen -->
+    <div class="container" id="login-screen">
+      <h2>Welcome Back</h2>
+      <p>Enter your username to access your APIs.</p>
+      <input
+        type="text"
+        id="username"
+        placeholder="Enter Username (e.g., shaun)"
+        autocomplete="off"
+      />
+      <button onclick="login()">Login to Dashboard</button>
+      <div id="login-error" class="error-msg hidden"></div>
+    </div>
+
+    <!-- User Dashboard Screen -->
+    <div class="container hidden" id="dashboard-screen">
+      <h2 id="dash-title">Dashboard</h2>
+
+      <p>Your unique API Key. Keep this secret!</p>
+      <div
+        class="api-key-box"
+        id="api-key-display"
+        onclick="copyApiKey()"
+        title="Click to copy"
+      >
+        YOUR-API-KEY-HERE
+      </div>
+      <div id="copy-success" class="success-msg hidden">
+        Copied to clipboard!
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="stat-card">
+          <h3>Daily Hits</h3>
+          <div class="value" id="dash-hits">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Rate Limit</h3>
+          <div class="value" id="dash-limit">100</div>
+        </div>
+      </div>
+
+      <div class="api-list">
+        <h3>Your Available Endpoints</h3>
+        <div id="endpoints-container">
+          <!-- Endpoint items will be injected here -->
+        </div>
+      </div>
+
+      <button
+        style="
+          margin-top: 30px;
+          background: rgba(255, 76, 76, 0.2);
+          color: #ff4c4c;
+        "
+        onclick="logout()"
+      >
+        Logout
+      </button>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+      // Check for admin URL hash
+      function checkHash() {
+        if (window.location.hash === "#shaun") {
+          const password = prompt("Enter Admin Password:");
+          if (password === "2810") {
+            // Redirect to admin portal and store password temporarily
+            sessionStorage.setItem("adminPassword", password);
+            window.location.href = "/admin.html";
+          } else {
+            alert("Incorrect password");
+            window.location.hash = "";
+          }
+        }
+      }
+
+      window.addEventListener("hashchange", checkHash);
+      window.addEventListener("load", () => {
+        checkHash();
+        if (localStorage.getItem("currentUser")) {
+          // Auto login logic if needed
+        }
+      });
+
+      // Login Logic
+      async function login() {
+        const username = document.getElementById("username").value.trim();
+        const errorEl = document.getElementById("login-error");
+
+        if (!username) {
+          errorEl.textContent = "Please enter a username";
+          errorEl.classList.remove("hidden");
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username }),
+          });
+
+          const data = await res.json();
+
+          if (res.ok) {
+            errorEl.classList.add("hidden");
+            localStorage.setItem("currentUser", JSON.stringify(data));
+            showDashboard(data);
+          } else {
+            errorEl.textContent = data.error;
+            errorEl.classList.remove("hidden");
+          }
+        } catch (err) {
+          errorEl.textContent = "Connection error";
+          errorEl.classList.remove("hidden");
+        }
+      }
+
+      // Show Dashboard Logic
+      function showDashboard(data) {
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("dashboard-screen").classList.remove("hidden");
+
+        document.getElementById("dash-title").textContent =
+          `Welcome, ${data.username}`;
+        document.getElementById("api-key-display").textContent = data.api_key;
+        document.getElementById("dash-hits").textContent = data.hits_today;
+
+        const limitEl = document.getElementById("dash-limit");
+        limitEl.textContent = data.rate_limit;
+        if (data.hits_today >= data.rate_limit) {
+          limitEl.style.color = "#ff4c4c";
+          document.getElementById("dash-hits").style.color = "#ff4c4c";
+        } else {
+          limitEl.style.color = "var(--text-color)";
+          document.getElementById("dash-hits").style.color =
+            "var(--primary-color)";
+        }
+
+        // Populate endpoints
+        const epContainer = document.getElementById("endpoints-container");
+        epContainer.innerHTML = "";
+
+        if (data.endpoints.includes("all")) {
+          const div = document.createElement("div");
+          div.className = "api-item";
+          div.innerHTML = `<span class="endpoint">/* (All Access Admin)</span> <span class="badge">ACTIVE</span>`;
+          epContainer.appendChild(div);
+        } else if (data.endpoints.length === 0) {
+          epContainer.innerHTML =
+            "<p>You do not have access to any endpoints currently. Please contact an admin.</p>";
+        } else {
+          data.endpoints.forEach((ep) => {
+            const div = document.createElement("div");
+            div.className = "api-item";
+            div.innerHTML = `<span class="endpoint">${ep}</span> <span class="badge">ACTIVE</span>`;
+            epContainer.appendChild(div);
+          });
+        }
+      }
+
+      // Copy API logic
+      function copyApiKey() {
+        const apiKey = document.getElementById("api-key-display").textContent;
+        navigator.clipboard.writeText(apiKey).then(() => {
+          const msg = document.getElementById("copy-success");
+          msg.classList.remove("hidden");
+          setTimeout(() => msg.classList.add("hidden"), 2000);
+        });
+      }
+
+      // Logout
+      function logout() {
+        localStorage.removeItem("currentUser");
+        document.getElementById("username").value = "";
+        document.getElementById("dashboard-screen").classList.add("hidden");
+        document.getElementById("login-screen").classList.remove("hidden");
+      }
+    </script>
+  </body>
+</html>
